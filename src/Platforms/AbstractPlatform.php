@@ -1,0 +1,97 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Wearepixel\Conversions\Platforms;
+
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Http;
+use Wearepixel\Conversions\Contracts\Platform;
+use Wearepixel\Conversions\Conversion;
+use Wearepixel\Conversions\Event;
+use Wearepixel\Conversions\Exceptions\PlatformRequestFailed;
+
+abstract class AbstractPlatform implements Platform
+{
+    /** Config keys that must be filled before this platform can send anything. */
+    protected const array REQUIRED = [];
+
+    /** @var array<string, string> The platform's own name for each standard event. */
+    protected const array STANDARD_EVENTS = [];
+
+    /**
+     * @param  array<string, mixed>  $config
+     * @param  array<string, string|int|false|null>  $events  This platform's column of the `events` config.
+     */
+    public function __construct(
+        protected readonly string $name,
+        protected readonly array $config,
+        protected readonly array $events = [],
+    ) {}
+
+    public function isConfigured(): bool
+    {
+        return array_all(static::REQUIRED, fn (string $key) => filled($this->config[$key] ?? null));
+    }
+
+    public function rejects(Conversion $conversion): ?string
+    {
+        if (($this->events[$conversion->event] ?? null) === false) {
+            return "The [{$conversion->event}] event is turned off for this platform.";
+        }
+
+        if ($this->eventName($conversion) === null) {
+            return "No name or ID is configured for the [{$conversion->event}] event.";
+        }
+
+        return null;
+    }
+
+    /**
+     * The config wins, then the platform's own name for a standard event.
+     */
+    protected function eventName(Conversion $conversion): ?string
+    {
+        $configured = $this->events[$conversion->event] ?? null;
+
+        if (is_string($configured) || is_int($configured)) {
+            return (string) $configured;
+        }
+
+        $standard = $conversion->standardEvent();
+
+        return $standard instanceof Event
+            ? static::STANDARD_EVENTS[$standard->value] ?? null
+            : $this->customEventName($conversion);
+    }
+
+    /**
+     * What an event outside the standard list is sent as, or null when the platform only takes known events.
+     */
+    protected function customEventName(Conversion $conversion): ?string
+    {
+        return null;
+    }
+
+    protected function http(): PendingRequest
+    {
+        return Http::timeout(10)->connectTimeout(5)->acceptJson()->asJson();
+    }
+
+    protected function ensureSuccessful(Response $response): void
+    {
+        if (! $response->successful()) {
+            throw PlatformRequestFailed::fromResponse($this->name, $response);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $values
+     * @return array<string, mixed>
+     */
+    protected static function withoutEmpty(array $values): array
+    {
+        return array_filter($values, fn (mixed $value) => $value !== null && $value !== '' && $value !== []);
+    }
+}

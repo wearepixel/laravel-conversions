@@ -1,0 +1,63 @@
+{
+  "name": "wearepixel/laravel-conversions",
+  "type": "library",
+  "description": "Send server-side conversions from Laravel to Meta, TikTok, Google Ads, LinkedIn and OpenAI Ads with one call",
+  "keywords": [
+    "laravel",
+    "conversions",
+    "conversions-api",
+    "server-side-tracking",
+    "meta-conversions-api",
+    "facebook-conversions-api",
+    "tiktok-events-api",
+    "google-ads",
+    "linkedin-conversions-api",
+    "openai-ads"
+  ],
+  "homepage": "https://wearepixel.com.au/docs/laravel-conversions",
+  "license": "MIT",
+  "authors": [
+    {
+      "name": "Pixel",
+      "email": "hello@wearepixel.com.au"
+    }
+  ],
+  "autoload": {
+    "psr-4": {
+      "Wearepixel\\Conversions\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Tests\\": "tests/"
+    }
+  },
+  "require": {
+    "php": ">=8.4",
+    "laravel/framework": "^11.0|^12.0|^13.0"
+  },
+  "prefer-stable": true,
+  "require-dev": {
+    "laravel/pint": "^1.29",
+    "orchestra/testbench": "^9.0 || ^10.0 || ^11.0",
+    "pestphp/pest": "^4.0"
+  },
+  "scripts": {
+    "test": "vendor/bin/pest"
+  },
+  "extra": {
+    "laravel": {
+      "providers": [
+        "Wearepixel\\Conversions\\ConversionsServiceProvider"
+      ],
+      "aliases": {
+        "Conversions": "Wearepixel\\Conversions\\Facades\\Conversions"
+      }
+    }
+  },
+  "config": {
+    "allow-plugins": {
+      "pestphp/pest-plugin": true
+    }
+  }
+}

@@ -1,0 +1,105 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Wearepixel\Conversions\Platforms;
+
+use Wearepixel\Conversions\ClickIds;
+use Wearepixel\Conversions\Conversion;
+use Wearepixel\Conversions\Person;
+use Wearepixel\Conversions\Source;
+use Wearepixel\Conversions\Support\Hasher;
+
+/**
+ * @see https://developers.facebook.com/docs/marketing-api/conversions-api
+ */
+final class Meta extends AbstractPlatform
+{
+    protected const array REQUIRED = ['pixel_id', 'access_token'];
+
+    protected const array STANDARD_EVENTS = [
+        'purchase' => 'Purchase',
+        'lead' => 'Lead',
+        'add_to_cart' => 'AddToCart',
+        'initiate_checkout' => 'InitiateCheckout',
+        'add_payment_info' => 'AddPaymentInfo',
+        'complete_registration' => 'CompleteRegistration',
+        'view_content' => 'ViewContent',
+        'search' => 'Search',
+        'subscribe' => 'Subscribe',
+        'contact' => 'Contact',
+        'schedule' => 'Schedule',
+    ];
+
+    public function attributes(ClickIds $clickIds): bool
+    {
+        return $clickIds->has('fbc');
+    }
+
+    public function send(Conversion $conversion): void
+    {
+        $event = self::withoutEmpty([
+            'event_name' => $this->eventName($conversion),
+            'event_time' => $conversion->occurredAt->getTimestamp(),
+            'event_id' => $conversion->id,
+            'event_source_url' => $conversion->url,
+            'action_source' => $this->actionSource($conversion->source),
+            'user_data' => $this->userData($conversion->person, $conversion->clickIds),
+            'custom_data' => self::withoutEmpty([
+                ...$conversion->properties,
+                'value' => $conversion->value,
+                'currency' => $conversion->currency,
+                'order_id' => $conversion->orderId,
+            ]),
+        ]);
+
+        $response = $this->http()->post(
+            "https://graph.facebook.com/{$this->config['api_version']}/{$this->config['pixel_id']}/events",
+            self::withoutEmpty([
+                'data' => [$event],
+                'test_event_code' => $this->config['test_event_code'] ?? null,
+                'access_token' => $this->config['access_token'],
+            ]),
+        );
+
+        $this->ensureSuccessful($response);
+    }
+
+    protected function customEventName(Conversion $conversion): string
+    {
+        return $conversion->event;
+    }
+
+    private function actionSource(Source $source): string
+    {
+        return match ($source) {
+            Source::Website => 'website',
+            Source::App => 'app',
+            Source::PhoneCall => 'phone_call',
+            Source::InStore => 'physical_store',
+            Source::Other => 'other',
+        };
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function userData(Person $person, ClickIds $clickIds): array
+    {
+        return self::withoutEmpty([
+            'em' => $person->email !== null ? [Hasher::email($person->email)] : null,
+            'ph' => $person->phone !== null ? [Hasher::phoneDigits($person->phone)] : null,
+            'fn' => $person->firstName !== null ? [Hasher::text($person->firstName)] : null,
+            'ln' => $person->lastName !== null ? [Hasher::text($person->lastName)] : null,
+            'ct' => $person->city !== null ? [Hasher::compact($person->city)] : null,
+            'st' => $person->state !== null ? [Hasher::compact($person->state)] : null,
+            'zp' => $person->postcode !== null ? [Hasher::compact($person->postcode)] : null,
+            'country' => $person->country !== null ? [Hasher::compact($person->country)] : null,
+            'external_id' => $person->externalId !== null ? [Hasher::sha256((string) $person->externalId)] : null,
+            'client_ip_address' => $person->ipAddress,
+            'client_user_agent' => $person->userAgent,
+            'fbc' => $clickIds->get('fbc'),
+            'fbp' => $clickIds->get('fbp'),
+        ]);
+    }
+}
