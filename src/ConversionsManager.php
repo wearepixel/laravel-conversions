@@ -121,24 +121,25 @@ class ConversionsManager
         }
 
         foreach ($plan->platforms as $platform) {
-            if ($this->config->get('conversions.queue.enabled', true)) {
-                SendConversion::dispatch($plan->conversion, $platform)
-                    ->onConnection($this->config->get('conversions.queue.connection'))
-                    ->onQueue($this->config->get('conversions.queue.name'));
-
-                continue;
-            }
-
+            // A tracking failure must not become the visitor's error page, and a sync queue connection runs the job right here.
             try {
-                $this->deliver($plan->conversion, $platform);
+                $this->config->get('conversions.queue.enabled', true)
+                    ? $this->queue($plan->conversion, $platform)
+                    : $this->deliver($plan->conversion, $platform);
             } catch (Throwable $exception) {
-                // Sent during the request, so a tracking failure must not become the visitor's error page.
                 $this->failed($plan->conversion, $platform, $exception);
                 report($exception);
             }
         }
 
         return $plan;
+    }
+
+    private function queue(Conversion $conversion, string $platform): void
+    {
+        SendConversion::dispatch($conversion, $platform)
+            ->onConnection($this->config->get('conversions.queue.connection'))
+            ->onQueue($this->config->get('conversions.queue.name'));
     }
 
     public function deliver(Conversion $conversion, string $platform): void

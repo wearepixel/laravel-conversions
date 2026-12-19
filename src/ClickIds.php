@@ -37,7 +37,7 @@ final readonly class ClickIds implements Arrayable, JsonSerializable
 
     private const array QUERY_PARAMETERS = ['gclid', 'gbraid', 'wbraid', 'ttclid', 'li_fat_id', 'oppref'];
 
-    private const int MAX_LENGTH = 2048;
+    private const int MAX_LENGTH = 512;
 
     /** @var array<string, string> */
     private array $ids;
@@ -79,24 +79,27 @@ final readonly class ClickIds implements Arrayable, JsonSerializable
      */
     public static function fromRequest(Request $request): self
     {
-        $stored = json_decode((string) $request->cookie(config('conversions.cookie.name', 'conversions_click_ids')), true);
+        $cookies = array_filter($request->cookies->all(), is_string(...));
+        $query = array_filter($request->query->all(), is_string(...));
+
+        $stored = json_decode($cookies[config('conversions.cookie.name', 'conversions_click_ids')] ?? '', true);
         $ids = is_array($stored) ? $stored : [];
 
         foreach (self::PLATFORM_COOKIES as $cookie => $key) {
-            $ids[$key] = $request->cookies->get($cookie) ?? $ids[$key] ?? null;
+            $ids[$key] = $cookies[$cookie] ?? $ids[$key] ?? null;
         }
 
         // Google's tag stores the click ID as GCL.<timestamp>.<gclid>.
-        $googleCookie = explode('.', (string) $request->cookies->get('_gcl_aw'), 3);
+        $googleCookie = explode('.', $cookies['_gcl_aw'] ?? '', 3);
         $ids['gclid'] = $googleCookie[2] ?? $ids['gclid'] ?? null;
 
         foreach (self::QUERY_PARAMETERS as $parameter) {
-            $ids[$parameter] = $request->query($parameter) ?? $ids[$parameter] ?? null;
+            $ids[$parameter] = $query[$parameter] ?? $ids[$parameter] ?? null;
         }
 
-        $fbclid = $request->query('fbclid');
+        $fbclid = $query['fbclid'] ?? '';
 
-        if (is_string($fbclid) && $fbclid !== '') {
+        if ($fbclid !== '') {
             // Meta's documented format for building fbc when its pixel has not set the cookie.
             $ids['fbc'] = 'fb.1.'.now()->getTimestampMs().'.'.$fbclid;
         }

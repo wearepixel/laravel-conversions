@@ -6,7 +6,6 @@ namespace Wearepixel\Conversions\Platforms;
 
 use Wearepixel\Conversions\ClickIds;
 use Wearepixel\Conversions\Conversion;
-use Wearepixel\Conversions\Exceptions\PlatformRequestFailed;
 use Wearepixel\Conversions\Person;
 use Wearepixel\Conversions\Source;
 use Wearepixel\Conversions\Support\Hasher;
@@ -66,7 +65,7 @@ final class TikTok extends AbstractPlatform
 
         // TikTok answers a rejected event with HTTP 200 and a non-zero code in the body.
         if ((int) $response->json('code', 0) !== 0) {
-            throw PlatformRequestFailed::fromResponse($this->name, $response);
+            throw $this->failure($response);
         }
     }
 
@@ -83,7 +82,7 @@ final class TikTok extends AbstractPlatform
         return self::withoutEmpty([
             'email' => $person->email !== null ? Hasher::email($person->email) : null,
             'phone' => $person->phone !== null ? Hasher::phoneE164($person->phone) : null,
-            'external_id' => $person->externalId !== null ? Hasher::sha256((string) $person->externalId) : null,
+            'external_id' => $person->externalId !== null ? Hasher::sha256($person->externalId) : null,
             'ip' => $person->ipAddress,
             'user_agent' => $person->userAgent,
             'ttclid' => $clickIds->get('ttclid'),

@@ -17,6 +17,8 @@ abstract class AbstractPlatform implements Platform
     /** Config keys that must be filled before this platform can send anything. */
     protected const array REQUIRED = [];
 
+    protected const array SECRETS = ['access_token', 'api_key', 'client_secret', 'refresh_token'];
+
     /** @var array<string, string> The platform's own name for each standard event. */
     protected const array STANDARD_EVENTS = [];
 
@@ -76,14 +78,24 @@ abstract class AbstractPlatform implements Platform
 
     protected function http(): PendingRequest
     {
-        return Http::timeout(10)->connectTimeout(5)->acceptJson()->asJson();
+        return Http::timeout(5)->connectTimeout(3)->acceptJson()->asJson();
     }
 
     protected function ensureSuccessful(Response $response): void
     {
         if (! $response->successful()) {
-            throw PlatformRequestFailed::fromResponse($this->name, $response);
+            throw $this->failure($response);
         }
+    }
+
+    protected function failure(Response $response): PlatformRequestFailed
+    {
+        $secrets = array_filter(
+            array_intersect_key($this->config, array_flip(static::SECRETS)),
+            fn (mixed $secret) => is_string($secret) && $secret !== '',
+        );
+
+        return PlatformRequestFailed::fromResponse($this->name, $response, array_values($secrets));
     }
 
     /**

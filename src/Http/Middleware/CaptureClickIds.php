@@ -15,6 +15,9 @@ use Wearepixel\Conversions\ClickIds;
  */
 final class CaptureClickIds
 {
+    /** Encryption roughly doubles this, and browsers and proxies cap a cookie at about 4 KB. */
+    private const int MAX_COOKIE_BYTES = 1500;
+
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);
@@ -23,7 +26,9 @@ final class CaptureClickIds
         $clickIds = ClickIds::fromRequest($request);
         $encoded = (string) json_encode($clickIds);
 
-        if (! $clickIds->isEmpty() && $request->cookie($name) !== $encoded) {
+        $stored = $request->cookies->all()[$name] ?? null;
+
+        if (! $clickIds->isEmpty() && $stored !== $encoded && strlen($encoded) <= self::MAX_COOKIE_BYTES) {
             $response->headers->setCookie(cookie(
                 name: $name,
                 value: $encoded,

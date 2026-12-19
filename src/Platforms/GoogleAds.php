@@ -7,7 +7,6 @@ namespace Wearepixel\Conversions\Platforms;
 use Illuminate\Support\Facades\Cache;
 use Wearepixel\Conversions\ClickIds;
 use Wearepixel\Conversions\Conversion;
-use Wearepixel\Conversions\Exceptions\PlatformRequestFailed;
 use Wearepixel\Conversions\Source;
 
 /**
@@ -130,7 +129,7 @@ final class GoogleAds extends AbstractPlatform
         ]);
 
         if (! $response->successful() || ! is_string($token = $response->json('access_token'))) {
-            throw PlatformRequestFailed::fromResponse($this->name, $response);
+            throw $this->failure($response);
         }
 
         Cache::put($cacheKey, $token, max(60, (int) $response->json('expires_in', 3600) - 60));

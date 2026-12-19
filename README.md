@@ -169,6 +169,12 @@ Each platform is sent on its own encrypted queued job. A rejected payload fails 
 
 Listen for `ConversionSent`, `ConversionSkipped` and `ConversionFailed` in `Wearepixel\Conversions\Events` to log or alert.
 
+### Privacy
+
+- The events above carry the conversion with the person's unhashed details. A queued listener, or a tool that records events, will store them in plain text.
+- `fromRequest()` sends the page URL without its query string. If the path itself holds a token, such as a password reset link, set the URL yourself with `->url()`.
+- Credentials are stripped from error messages before they are reported.
+
 ### Adding a platform
 
 ```php

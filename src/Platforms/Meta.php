@@ -54,7 +54,7 @@ final class Meta extends AbstractPlatform
         ]);
 
         $response = $this->http()->post(
-            "https://graph.facebook.com/{$this->config['api_version']}/{$this->config['pixel_id']}/events",
+            sprintf('https://graph.facebook.com/%s/%s/events', rawurlencode((string) $this->config['api_version']), rawurlencode((string) $this->config['pixel_id'])),
             self::withoutEmpty([
                 'data' => [$event],
                 'test_event_code' => $this->config['test_event_code'] ?? null,
@@ -95,7 +95,7 @@ final class Meta extends AbstractPlatform
             'st' => $person->state !== null ? [Hasher::compact($person->state)] : null,
             'zp' => $person->postcode !== null ? [Hasher::compact($person->postcode)] : null,
             'country' => $person->country !== null ? [Hasher::compact($person->country)] : null,
-            'external_id' => $person->externalId !== null ? [Hasher::sha256((string) $person->externalId)] : null,
+            'external_id' => $person->externalId !== null ? [Hasher::sha256($person->externalId)] : null,
             'client_ip_address' => $person->ipAddress,
             'client_user_agent' => $person->userAgent,
             'fbc' => $clickIds->get('fbc'),

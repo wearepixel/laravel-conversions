@@ -19,9 +19,12 @@ final class PlatformRequestFailed extends RuntimeException
         parent::__construct($message);
     }
 
-    public static function fromResponse(string $platform, Response $response): self
+    /**
+     * @param  list<string>  $secrets  Credentials to strip, as a platform can echo a rejected token back in its error.
+     */
+    public static function fromResponse(string $platform, Response $response, array $secrets = []): self
     {
-        $body = Str::limit($response->body(), 1000);
+        $body = Str::limit(str_replace($secrets, '[redacted]', $response->body()), 500);
 
         return new self(
             "The [{$platform}] platform rejected the conversion with HTTP {$response->status()}: {$body}",
