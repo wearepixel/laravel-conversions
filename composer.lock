@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "e7ec42574fc0b9c252072561e229dd77",
+    "content-hash": "895c8a4328ad35432419eddecdba048b",
     "packages": [
         {
             "name": "brick/math",
@@ -7460,16 +7460,16 @@
         },
         {
             "name": "orchestra/testbench",
-            "version": "v11.4.1",
+            "version": "v11.5.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/orchestral/testbench.git",
-                "reference": "450706775f1b844bb1d6f53398513ceaf5d4dc4e"
+                "reference": "c1c7956c47e0bb6f8094d6928c6af37ca1fd1c9e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/orchestral/testbench/zipball/450706775f1b844bb1d6f53398513ceaf5d4dc4e",
-                "reference": "450706775f1b844bb1d6f53398513ceaf5d4dc4e",
+                "url": "https://api.github.com/repos/orchestral/testbench/zipball/c1c7956c47e0bb6f8094d6928c6af37ca1fd1c9e",
+                "reference": "c1c7956c47e0bb6f8094d6928c6af37ca1fd1c9e",
                 "shasum": ""
             },
             "require": {
@@ -7477,7 +7477,7 @@
                 "fakerphp/faker": "^1.23",
                 "laravel/framework": "^13.35.0",
                 "mockery/mockery": "^1.6.10",
-                "orchestra/testbench-core": "^11.7.1",
+                "orchestra/testbench-core": "^11.8.0",
                 "orchestra/workbench": "^11.3.0",
                 "php": "^8.3",
                 "phpunit/phpunit": "^11.5.50|^12.5.8|^13.0.0",
@@ -7509,23 +7509,23 @@
             ],
             "support": {
                 "issues": "https://github.com/orchestral/testbench/issues",
-                "source": "https://github.com/orchestral/testbench/tree/v11.4.1"
+                "source": "https://github.com/orchestral/testbench/tree/v11.5.0"
             },
-            "time": "2026-12-17T18:04:01+00:00",
-            "published-time": "2026-12-17T18:05:21+00:00"
+            "time": "2026-12-19T11:11:06+00:00",
+            "published-time": "2026-12-19T11:12:33+00:00"
         },
         {
             "name": "orchestra/testbench-core",
-            "version": "v11.7.1",
+            "version": "v11.8.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/orchestral/testbench-core.git",
-                "reference": "069cb32432aab7e718cd99145c7e4bb1862322a1"
+                "reference": "3677c6e00e17972ba25d7091cf1d5846296cc7a8"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/orchestral/testbench-core/zipball/069cb32432aab7e718cd99145c7e4bb1862322a1",
-                "reference": "069cb32432aab7e718cd99145c7e4bb1862322a1",
+                "url": "https://api.github.com/repos/orchestral/testbench-core/zipball/3677c6e00e17972ba25d7091cf1d5846296cc7a8",
+                "reference": "3677c6e00e17972ba25d7091cf1d5846296cc7a8",
                 "shasum": ""
             },
             "require": {
@@ -7606,21 +7606,21 @@
                 "issues": "https://github.com/orchestral/testbench/issues",
                 "source": "https://github.com/orchestral/testbench-core"
             },
-            "time": "2026-12-17T16:55:43+00:00",
-            "published-time": "2026-12-17T16:57:22+00:00"
+            "time": "2026-12-19T10:33:12+00:00",
+            "published-time": "2026-12-19T10:48:21+00:00"
         },
         {
             "name": "orchestra/workbench",
-            "version": "v11.3.1",
+            "version": "v11.3.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/orchestral/workbench.git",
-                "reference": "d31d452351c6acfb7fd73631955d83d16c7b1edf"
+                "reference": "87690fd54c59b56748a5b8665d47b97957105888"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/orchestral/workbench/zipball/d31d452351c6acfb7fd73631955d83d16c7b1edf",
-                "reference": "d31d452351c6acfb7fd73631955d83d16c7b1edf",
+                "url": "https://api.github.com/repos/orchestral/workbench/zipball/87690fd54c59b56748a5b8665d47b97957105888",
+                "reference": "87690fd54c59b56748a5b8665d47b97957105888",
                 "shasum": ""
             },
             "require": {
@@ -7672,10 +7672,10 @@
             ],
             "support": {
                 "issues": "https://github.com/orchestral/workbench/issues",
-                "source": "https://github.com/orchestral/workbench/tree/v11.3.1"
+                "source": "https://github.com/orchestral/workbench/tree/v11.3.2"
             },
-            "time": "2026-12-17T05:59:44+00:00",
-            "published-time": "2026-12-17T05:59:54+00:00"
+            "time": "2026-12-20T07:00:45+00:00",
+            "published-time": "2026-12-20T07:01:10+00:00"
         },
         {
             "name": "pestphp/pest",
@@ -9181,24 +9181,24 @@
         },
         {
             "name": "sebastian/diff",
-            "version": "7.0.1",
+            "version": "7.0.2",
             "source": {
                 "type": "git",
                 "url": "https://github.com/sebastianbergmann/diff.git",
-                "reference": "cd4cabe39f8a4e8ee6818ba99f10a05561ea4ad6"
+                "reference": "2897a16cdd5695154e21d0d7dc7d39d2b153e094"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/sebastianbergmann/diff/zipball/cd4cabe39f8a4e8ee6818ba99f10a05561ea4ad6",
-                "reference": "cd4cabe39f8a4e8ee6818ba99f10a05561ea4ad6",
+                "url": "https://api.github.com/repos/sebastianbergmann/diff/zipball/2897a16cdd5695154e21d0d7dc7d39d2b153e094",
+                "reference": "2897a16cdd5695154e21d0d7dc7d39d2b153e094",
                 "shasum": ""
             },
             "require": {
                 "php": ">=8.3"
             },
             "require-dev": {
-                "phpunit/phpunit": "^12.5.33",
-                "symfony/process": "^7.4.17"
+                "phpunit/phpunit": "^12.5.50",
+                "symfony/process": "^7.4.27"
             },
             "type": "library",
             "extra": {
@@ -9236,7 +9236,7 @@
             "support": {
                 "issues": "https://github.com/sebastianbergmann/diff/issues",
                 "security": "https://github.com/sebastianbergmann/diff/security/policy",
-                "source": "https://github.com/sebastianbergmann/diff/tree/7.0.1"
+                "source": "https://github.com/sebastianbergmann/diff/tree/7.0.2"
             },
             "funding": [
                 {
@@ -9250,14 +9250,10 @@
                 {
                     "url": "https://thanks.dev/u/gh/sebastianbergmann",
                     "type": "thanks_dev"
-                },
-                {
-                    "url": "https://tidelift.com/funding/github/packagist/sebastian/diff",
-                    "type": "tidelift"
                 }
             ],
-            "time": "2026-08-25T15:35:54+00:00",
-            "published-time": "2026-08-25T15:37:16+00:00"
+            "time": "2026-12-20T10:14:51+00:00",
+            "published-time": "2026-12-20T10:15:53+00:00"
         },
         {
             "name": "sebastian/environment",
