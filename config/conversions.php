@@ -14,6 +14,14 @@ return [
 
     'ignore_bots' => true,
 
+    /*
+    | The calling code, such as 61 for Australia, given to a phone number
+    | written the local way (0412 345 678). The platforms can only match a
+    | number that carries its country code, so without this a local number
+    | is hashed as it stands and will not match anyone.
+    */
+    'phone_country_code' => env('CONVERSIONS_PHONE_COUNTRY_CODE'),
+
     'cookie' => [
         'name' => 'conversions_click_ids',
         'days' => 90,
@@ -30,7 +38,7 @@ return [
             'pixel_id' => env('META_PIXEL_ID'),
             'access_token' => env('META_ACCESS_TOKEN'),
             'test_event_code' => env('META_TEST_EVENT_CODE'),
-            'api_version' => env('META_API_VERSION', 'v21.0'),
+            'api_version' => env('META_API_VERSION', 'v27.0'),
         ],
 
         'tiktok' => [
@@ -52,7 +60,7 @@ return [
         'linkedin' => [
             'driver' => 'linkedin',
             'access_token' => env('LINKEDIN_ACCESS_TOKEN'),
-            'api_version' => env('LINKEDIN_API_VERSION', '202606'),
+            'api_version' => env('LINKEDIN_API_VERSION', '202611'),
         ],
 
         'openai' => [

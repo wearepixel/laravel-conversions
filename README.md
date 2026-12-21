@@ -55,6 +55,8 @@ Set the credentials for the platforms you use. A platform with no credentials is
 META_PIXEL_ID=
 META_ACCESS_TOKEN=
 
+CONVERSIONS_PHONE_COUNTRY_CODE=61   # added to phone numbers written the local way, e.g. 0412 345 678
+
 TIKTOK_PIXEL_ID=
 TIKTOK_ACCESS_TOKEN=
 
@@ -97,7 +99,7 @@ $conversion = Conversion::lead()            // or Conversion::make('StartSelling
     ->value(250.00, 'AUD')
     ->person(new Person(
         email: $lead->email,
-        phone: $lead->phone,                // with the country code, e.g. +61412345678
+        phone: $lead->phone,                // +61412345678, or 0412 345 678 with CONVERSIONS_PHONE_COUNTRY_CODE set
         firstName: $lead->first_name,
         lastName: $lead->last_name,
         city: 'Brisbane', state: 'QLD', postcode: '4000', country: 'AU',
@@ -126,9 +128,12 @@ A platform is left out when:
 | It has no credentials configured | All |
 | The event is set to `false` for it in the `events` config | All |
 | The event has no ID in the `events` config | Google Ads, LinkedIn |
-| The event is a custom one | Google Ads, LinkedIn, OpenAI Ads |
-| The conversion carries no `gclid`, `gbraid` or `wbraid` | Google Ads |
+| The event is a custom one with no ID in the `events` config | Google Ads, LinkedIn |
+| The conversion has no `gclid`, `gbraid` or `wbraid`, and no email or phone number | Google Ads |
 | The conversion has neither an email nor a `li_fat_id` | LinkedIn |
+| It is a website conversion with no page URL | OpenAI Ads |
+| It is an app conversion | TikTok |
+| It happened too long ago: 7 days for Meta and OpenAI Ads, 90 for LinkedIn | Meta, OpenAI Ads, LinkedIn |
 | The user agent is a bot | All |
 
 `attributed()` narrows the send to platforms the click IDs point at. Meta adds `fbclid` to organic clicks as well as paid ones, so a Meta click ID does not prove the visit came from an ad.
@@ -165,7 +170,7 @@ Conversions::send(
 
 ### Queue and events
 
-Each platform is sent on its own encrypted queued job. A rejected payload fails at once; a rate limit or server error is retried. Set `CONVERSIONS_QUEUE=false` to send during the request instead, where a failure is reported and never thrown.
+Each platform is sent on its own encrypted queued job, so the app needs a queue worker running. A rejected payload fails at once; a rate limit or server error is retried. Set `CONVERSIONS_QUEUE=false` to send during the request instead, where a failure is reported and never thrown.
 
 Listen for `ConversionSent`, `ConversionSkipped` and `ConversionFailed` in `Wearepixel\Conversions\Events` to log or alert.
 

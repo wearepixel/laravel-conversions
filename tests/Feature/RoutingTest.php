@@ -48,16 +48,6 @@ it('leaves out a platform with no credentials', function () {
         ->and(sentTo(META_URL))->toBeTrue();
 });
 
-it('does not send to Google Ads without a Google click ID', function () {
-    $conversion = Conversion::purchase()->person(new Person(email: 'jane@example.com'));
-
-    $plan = Conversions::send($conversion);
-
-    expect($plan->reasonSkipped('google'))->toContain('gclid')
-        ->and(sentTo(GOOGLE_URL))->toBeFalse()
-        ->and(sentTo(GOOGLE_TOKEN_URL))->toBeFalse();
-});
-
 it('does not send to LinkedIn when there is nothing to match a member on', function () {
     $plan = Conversions::send(Conversion::purchase()->clickIds(ClickIds::fromArray(['gclid' => 'gclid-123'])));
 
@@ -72,7 +62,7 @@ it('only reaches Google Ads and LinkedIn for events that have an ID configured',
     Http::swap(new Factory);
     fakePlatforms();
 
-    $lead = Conversion::lead()->person(purchase()->person)->clickIds(purchase()->clickIds);
+    $lead = Conversion::lead()->url('https://shop.test/contact')->person(purchase()->person)->clickIds(purchase()->clickIds);
     $plan = Conversions::send($lead);
 
     expect($plan->platforms)->toBe(['meta', 'tiktok', 'openai'])
@@ -93,11 +83,12 @@ it('never sends an event to a platform it is turned off for', function () {
 
 it('sends a custom event only to the platforms that accept custom names', function () {
     $plan = Conversions::send(
-        Conversion::make('StartSelling')->person(purchase()->person)->clickIds(purchase()->clickIds)
+        Conversion::make('StartSelling')->url('https://shop.test/sell')->person(purchase()->person)->clickIds(purchase()->clickIds)
     );
 
-    expect($plan->platforms)->toBe(['meta', 'tiktok'])
-        ->and(sentTo(OPENAI_URL))->toBeFalse();
+    expect($plan->platforms)->toBe(['meta', 'tiktok', 'openai'])
+        ->and($plan->reasonSkipped('google'))->toContain('No name or ID')
+        ->and($plan->reasonSkipped('linkedin'))->toContain('No name or ID');
 
     Http::assertSent(fn (Request $request) => $request->url() !== GOOGLE_TOKEN_URL
         && ($request['data'][0]['event_name'] ?? $request['data'][0]['event'] ?? null) === 'StartSelling');

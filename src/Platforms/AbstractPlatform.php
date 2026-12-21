@@ -47,6 +47,20 @@ abstract class AbstractPlatform implements Platform
             return "No name or ID is configured for the [{$conversion->event}] event.";
         }
 
+        $maxAgeDays = $this->maxAgeDays($conversion);
+
+        if ($maxAgeDays !== null && $conversion->occurredAt->lt(now()->subDays($maxAgeDays))) {
+            return "The conversion happened more than {$maxAgeDays} days ago, which is older than this platform accepts.";
+        }
+
+        return null;
+    }
+
+    /**
+     * How far back the platform accepts a conversion, or null when it sets no limit this package can check.
+     */
+    protected function maxAgeDays(Conversion $conversion): ?int
+    {
         return null;
     }
 

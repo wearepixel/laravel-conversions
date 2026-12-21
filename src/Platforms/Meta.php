@@ -36,6 +36,14 @@ final class Meta extends AbstractPlatform
         return $clickIds->has('fbc');
     }
 
+    /**
+     * @see https://developers.facebook.com/docs/marketing-api/conversions-api/parameters/server-event#event-time
+     */
+    protected function maxAgeDays(Conversion $conversion): int
+    {
+        return $conversion->source === Source::InStore ? 62 : 7;
+    }
+
     public function send(Conversion $conversion): void
     {
         $event = self::withoutEmpty([
@@ -89,11 +97,11 @@ final class Meta extends AbstractPlatform
         return self::withoutEmpty([
             'em' => $person->email !== null ? [Hasher::email($person->email)] : null,
             'ph' => $person->phone !== null ? [Hasher::phoneDigits($person->phone)] : null,
-            'fn' => $person->firstName !== null ? [Hasher::text($person->firstName)] : null,
-            'ln' => $person->lastName !== null ? [Hasher::text($person->lastName)] : null,
+            'fn' => $person->firstName !== null ? [Hasher::name($person->firstName)] : null,
+            'ln' => $person->lastName !== null ? [Hasher::name($person->lastName)] : null,
             'ct' => $person->city !== null ? [Hasher::compact($person->city)] : null,
             'st' => $person->state !== null ? [Hasher::compact($person->state)] : null,
-            'zp' => $person->postcode !== null ? [Hasher::compact($person->postcode)] : null,
+            'zp' => $person->postcode !== null ? [Hasher::postcode($person->postcode)] : null,
             'country' => $person->country !== null ? [Hasher::compact($person->country)] : null,
             'external_id' => $person->externalId !== null ? [Hasher::sha256($person->externalId)] : null,
             'client_ip_address' => $person->ipAddress,

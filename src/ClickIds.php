@@ -99,8 +99,10 @@ final readonly class ClickIds implements Arrayable, JsonSerializable
 
         $fbclid = $query['fbclid'] ?? '';
 
-        if ($fbclid !== '') {
-            // Meta's documented format for building fbc when its pixel has not set the cookie.
+        $heldFbc = $ids['fbc'] ?? null;
+
+        // Meta wants the time the click was first seen, so an fbc already held for this fbclid is kept.
+        if ($fbclid !== '' && ! (is_string($heldFbc) && str_ends_with($heldFbc, '.'.$fbclid))) {
             $ids['fbc'] = 'fb.1.'.now()->getTimestampMs().'.'.$fbclid;
         }
 

@@ -7,13 +7,16 @@ namespace Wearepixel\Conversions\Platforms;
 use Illuminate\Support\Facades\Cache;
 use Wearepixel\Conversions\ClickIds;
 use Wearepixel\Conversions\Conversion;
+use Wearepixel\Conversions\Person;
 use Wearepixel\Conversions\Source;
+use Wearepixel\Conversions\Support\Hasher;
 
 /**
- * Sends through the Data Manager API. The Google Ads API's own conversion
- * upload stopped accepting new integrations on 2026-06-15.
+ * Sends through the Data Manager API. The Google Ads API stopped accepting
+ * new adopters of offline conversion imports on 2026-06-15.
  *
  * @see https://developers.google.com/data-manager/api
+ * @see https://developers.google.com/ads/blog/posts/2026/05/changes-to-offline-click-conversion
  */
 final class GoogleAds extends AbstractPlatform
 {
@@ -36,8 +39,8 @@ final class GoogleAds extends AbstractPlatform
             return "The conversion action ID for the [{$conversion->event}] event must be numeric.";
         }
 
-        if ($this->adIdentifiers($conversion->clickIds) === []) {
-            return 'Google Ads only accepts a conversion that carries a gclid, gbraid or wbraid.';
+        if ($this->adIdentifiers($conversion->clickIds) === [] && $this->userIdentifiers($conversion->person) === []) {
+            return 'Google Ads needs a gclid, gbraid or wbraid click ID, or an email address or phone number, to match the conversion.';
         }
 
         return null;
@@ -48,10 +51,11 @@ final class GoogleAds extends AbstractPlatform
         $conversionActionId = (string) $this->eventName($conversion);
         $customerId = $this->accountId($this->config['customer_id']);
         $reference = "conversion-action-{$conversionActionId}";
+        $userIdentifiers = $this->userIdentifiers($conversion->person);
 
         $response = $this->http()
             ->withToken($this->accessToken())
-            ->post('https://datamanager.googleapis.com/v1/events:ingest', [
+            ->post('https://datamanager.googleapis.com/v1/events:ingest', self::withoutEmpty([
                 'destinations' => [[
                     'reference' => $reference,
                     'operatingAccount' => ['accountId' => $customerId, 'accountType' => 'GOOGLE_ADS'],
@@ -67,13 +71,34 @@ final class GoogleAds extends AbstractPlatform
                     'transactionId' => $conversion->orderId ?? $conversion->id,
                     'eventTimestamp' => $conversion->occurredAt->toIso8601String(),
                     'adIdentifiers' => $this->adIdentifiers($conversion->clickIds),
+                    'userData' => self::withoutEmpty(['userIdentifiers' => $userIdentifiers]),
                     'currency' => $conversion->value !== null ? $conversion->currency : null,
                     'conversionValue' => $conversion->value,
                     'eventSource' => $this->eventSource($conversion->source),
                 ])],
-            ]);
+                // Says how the hashes below are written, and is only allowed alongside them.
+                'encoding' => $userIdentifiers === [] ? null : 'HEX',
+            ]));
 
         $this->ensureSuccessful($response);
+    }
+
+    /**
+     * @return list<array<string, string>>
+     */
+    private function userIdentifiers(Person $person): array
+    {
+        $identifiers = [];
+
+        if ($person->email !== null) {
+            $identifiers[] = ['emailAddress' => Hasher::googleEmail($person->email)];
+        }
+
+        if ($person->phone !== null) {
+            $identifiers[] = ['phoneNumber' => Hasher::phoneE164($person->phone)];
+        }
+
+        return $identifiers;
     }
 
     /**

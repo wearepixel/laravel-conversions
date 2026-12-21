@@ -37,6 +37,11 @@ final class LinkedIn extends AbstractPlatform
         return null;
     }
 
+    protected function maxAgeDays(Conversion $conversion): int
+    {
+        return 90;
+    }
+
     public function send(Conversion $conversion): void
     {
         $response = $this->http()
@@ -73,7 +78,8 @@ final class LinkedIn extends AbstractPlatform
             $ids[] = ['idType' => 'LINKEDIN_FIRST_PARTY_ADS_TRACKING_UUID', 'idValue' => $liFatId];
         }
 
-        if ($conversion->person->ipAddress !== null) {
+        // LinkedIn documents this identifier as IPv4 only.
+        if (filter_var($conversion->person->ipAddress, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
             $ids[] = ['idType' => 'PLAINTEXT_IP_ADDRESS', 'idValue' => $conversion->person->ipAddress];
         }
 
