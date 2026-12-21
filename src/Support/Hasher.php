@@ -54,7 +54,7 @@ final class Hasher
      */
     public static function postcode(string $postcode): string
     {
-        return preg_match('/^\s*(\d{5})-\d{4}\s*$/', $postcode, $zip) === 1
+        return preg_match('/^\s*(\d{5})-\d{4}\s*$/D', $postcode, $zip) === 1
             ? self::sha256($zip[1])
             : self::compact($postcode);
     }
@@ -76,6 +76,8 @@ final class Hasher
      */
     public static function internationalDigits(string $phone): string
     {
+        // Drops an extension (ext 5, x12) and the bracketed trunk zero of +61 (0)412 345 678.
+        $phone = (string) preg_replace(['/\s*(?:ext\.?|x|#)\s*\d+\s*$/i', '/\(0\)/'], '', $phone);
         $digits = (string) preg_replace('/\D/', '', $phone);
 
         if (str_starts_with(trim($phone), '+')) {

@@ -8,6 +8,7 @@ use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 
 /**
  * @method static self purchase()
@@ -24,6 +25,9 @@ use Illuminate\Support\Str;
  */
 final readonly class Conversion
 {
+    /** Keeps every currency's minor-unit amount inside an integer. */
+    private const float LARGEST_VALUE = 1e12;
+
     /**
      * @param  array<string, mixed>  $properties
      */
@@ -73,9 +77,24 @@ final readonly class Conversion
         return $this->with(['occurredAt' => CarbonImmutable::instance($occurredAt)]);
     }
 
+    /**
+     * @param  ?string  $currency  Three-letter ISO 4217 code, e.g. AUD.
+     *
+     * @throws InvalidArgumentException
+     */
     public function value(float $value, ?string $currency = null): self
     {
-        return $this->with(['value' => $value, 'currency' => $currency ?? $this->currency]);
+        $currency = $currency === null ? $this->currency : strtoupper(trim($currency));
+
+        if (! is_finite($value) || abs($value) > self::LARGEST_VALUE) {
+            throw new InvalidArgumentException('A conversion value must be a real amount.');
+        }
+
+        if ($currency !== null && preg_match('/^[A-Z]{3}$/D', $currency) !== 1) {
+            throw new InvalidArgumentException("[{$currency}] is not a three-letter currency code.");
+        }
+
+        return $this->with(['value' => $value, 'currency' => $currency]);
     }
 
     public function orderId(string $orderId): self

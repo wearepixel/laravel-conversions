@@ -199,3 +199,39 @@ it('sends OpenAI Ads every hashed identifier it accepts', function () {
         'countries' => ['AU'],
     ]);
 });
+
+it('does not hash a value that identifies nobody', function () {
+    $person = new Person(email: 'not-an-email', phone: '000', firstName: '-', lastName: '...');
+
+    expect([$person->email, $person->phone, $person->firstName, $person->lastName])->toBe([null, null, null, null]);
+
+    $plan = Conversions::plan(Conversion::purchase()->person($person));
+
+    expect($plan->reasonSkipped('google'))->toContain('gclid');
+});
+
+it('drops a trunk zero and an extension from a phone number', function (string $phone) {
+    config(['conversions.phone_country_code' => '61']);
+
+    Conversions::only('meta')->send(purchase()->person(new Person(phone: $phone)));
+
+    expect(bodySentTo(META_URL)['data'][0]['user_data']['ph'])->toBe([hash('sha256', '61412345678')]);
+})->with(['+61 (0)412 345 678', '0412 345 678 ext 5', '0412 345 678 x12']);
+
+it('refuses an amount or currency that could not be a real one', function (float $value, string $currency) {
+    Conversion::purchase()->value($value, $currency);
+})->with([
+    'not a number' => [NAN, 'AUD'],
+    'infinite' => [INF, 'AUD'],
+    'not a currency code' => [10.0, 'dollars'],
+])->throws(InvalidArgumentException::class);
+
+it('normalises the currency code', function () {
+    expect(Conversion::purchase()->value(10.0, ' aud ')->currency)->toBe('AUD');
+});
+
+it('does not send OpenAI Ads a custom event name that ends in a line break', function () {
+    $plan = Conversions::plan(Conversion::make("held_call\n")->url('https://shop.test'));
+
+    expect($plan->sendsTo('openai'))->toBeFalse();
+});

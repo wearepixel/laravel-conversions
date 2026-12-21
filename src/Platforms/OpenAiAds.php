@@ -61,7 +61,7 @@ final class OpenAiAds extends AbstractPlatform
             return $reason;
         }
 
-        if ($this->type($conversion) === self::CUSTOM && preg_match('/^[a-z0-9](?:[a-z0-9_-]{0,62}[a-z0-9])?$/', $this->customName($conversion)) !== 1) {
+        if ($this->type($conversion) === self::CUSTOM && preg_match('/^[a-z0-9](?:[a-z0-9_-]{0,62}[a-z0-9])?$/D', $this->customName($conversion)) !== 1) {
             return 'OpenAI Ads only takes a custom event named with up to 64 letters, digits, underscores or hyphens.';
         }
 

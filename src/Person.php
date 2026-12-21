@@ -12,6 +12,8 @@ use Illuminate\Http\Request;
  */
 final readonly class Person
 {
+    private const int SHORTEST_PHONE_NUMBER = 6;
+
     public ?string $email;
 
     /** Include the country code, e.g. +61412345678. */
@@ -49,10 +51,10 @@ final readonly class Person
         ?string $ipAddress = null,
         ?string $userAgent = null,
     ) {
-        $this->email = self::filled($email);
-        $this->phone = preg_match('/\d/', (string) $phone) === 1 ? self::filled($phone) : null;
-        $this->firstName = self::filled($firstName);
-        $this->lastName = self::filled($lastName);
+        $this->email = preg_match('/^[^@\s]+@[^@\s]+$/D', trim((string) $email)) === 1 ? self::filled($email) : null;
+        $this->phone = strlen(ltrim((string) preg_replace('/\D/', '', (string) $phone), '0')) >= self::SHORTEST_PHONE_NUMBER ? self::filled($phone) : null;
+        $this->firstName = self::named($firstName);
+        $this->lastName = self::named($lastName);
         $this->city = self::filled($city);
         $this->state = self::filled($state);
         $this->postcode = self::filled($postcode);
@@ -85,6 +87,11 @@ final readonly class Person
     {
         return $this->userAgent !== null
             && preg_match('/bot|crawl|spider|slurp|mediapartners|headless|lighthouse/i', $this->userAgent) === 1;
+    }
+
+    private static function named(?string $name): ?string
+    {
+        return preg_match('/[\p{L}\p{N}]/u', (string) $name) === 1 ? self::filled($name) : null;
     }
 
     /**
