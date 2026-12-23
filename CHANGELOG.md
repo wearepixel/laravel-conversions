@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 - Unreleased
+## 0.2.0 - 2026-12-23
 
 - Added `item()` and `items()`: describe the products once and each platform is sent them under its own field names.
 - Added `properties([...], for: 'meta')` for fields meant for one platform.
