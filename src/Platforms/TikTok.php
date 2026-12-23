@@ -6,6 +6,7 @@ namespace Wearepixel\Conversions\Platforms;
 
 use Wearepixel\Conversions\ClickIds;
 use Wearepixel\Conversions\Conversion;
+use Wearepixel\Conversions\Item;
 use Wearepixel\Conversions\Person;
 use Wearepixel\Conversions\Source;
 use Wearepixel\Conversions\Support\Hasher;
@@ -53,12 +54,7 @@ final class TikTok extends AbstractPlatform
             'event_id' => $conversion->id,
             'user' => $this->user($conversion->person, $conversion->clickIds),
             'page' => self::withoutEmpty(['url' => $conversion->url]),
-            'properties' => self::withoutEmpty([
-                ...$conversion->properties,
-                'value' => $conversion->value,
-                'currency' => $conversion->currency,
-                'order_id' => $conversion->orderId,
-            ]),
+            'properties' => $this->customData($conversion, $this->items($conversion)),
         ]);
 
         $response = $this->http()
@@ -76,6 +72,28 @@ final class TikTok extends AbstractPlatform
         if ((int) $response->json('code', 0) !== 0) {
             throw $this->failure($response);
         }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function items(Conversion $conversion): array
+    {
+        if ($conversion->items === []) {
+            return [];
+        }
+
+        return [
+            'content_type' => 'product',
+            'contents' => array_map(fn (Item $item) => self::withoutEmpty([
+                'content_id' => $item->id,
+                'content_name' => $item->name,
+                'content_category' => $item->category,
+                'brand' => $item->brand,
+                'price' => $item->price,
+                'quantity' => $item->quantity,
+            ]), $conversion->items),
+        ];
     }
 
     protected function customEventName(Conversion $conversion): string

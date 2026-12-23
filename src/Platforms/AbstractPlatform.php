@@ -90,6 +90,27 @@ abstract class AbstractPlatform implements Platform
         return null;
     }
 
+    /**
+     * The custom data for a platform that takes free-form fields. The caller's own
+     * properties win over the mapped items, and ones given for this platform win over all.
+     *
+     * @param  array<string, mixed>  $items  The conversion's items under this platform's field names.
+     * @return array<string, mixed>
+     */
+    protected function customData(Conversion $conversion, array $items): array
+    {
+        return self::withoutEmpty([
+            ...$items,
+            ...$conversion->properties,
+            ...self::withoutEmpty([
+                'value' => $conversion->value,
+                'currency' => $conversion->currency,
+                'order_id' => $conversion->orderId,
+            ]),
+            ...$conversion->propertiesFor($this->name),
+        ]);
+    }
+
     protected function http(): PendingRequest
     {
         return Http::timeout(5)->connectTimeout(3)->acceptJson()->asJson();

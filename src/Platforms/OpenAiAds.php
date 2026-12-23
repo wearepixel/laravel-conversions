@@ -6,6 +6,7 @@ namespace Wearepixel\Conversions\Platforms;
 
 use Wearepixel\Conversions\ClickIds;
 use Wearepixel\Conversions\Conversion;
+use Wearepixel\Conversions\Item;
 use Wearepixel\Conversions\Person;
 use Wearepixel\Conversions\Source;
 use Wearepixel\Conversions\Support\Currency;
@@ -93,6 +94,7 @@ final class OpenAiAds extends AbstractPlatform
                 'currency' => $conversion->value !== null && $conversion->currency !== null
                     ? strtoupper($conversion->currency)
                     : null,
+                'contents' => self::DATA_TYPES[$type] !== 'customer_action' ? $this->items($conversion) : null,
             ]),
         ]);
 
@@ -129,6 +131,23 @@ final class OpenAiAds extends AbstractPlatform
         $name = (string) $this->eventName($conversion);
 
         return strtolower($name === self::CUSTOM ? $conversion->event : $name);
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function items(Conversion $conversion): array
+    {
+        $currency = $conversion->currency;
+
+        return array_map(fn (Item $item) => self::withoutEmpty([
+            'id' => $item->id,
+            'name' => $item->name,
+            'content_type' => 'product',
+            'quantity' => $item->quantity,
+            'amount' => $item->price !== null && $currency !== null ? Currency::minorUnits($item->price, $currency) : null,
+            'currency' => $item->price !== null ? $currency : null,
+        ]), $conversion->items);
     }
 
     private function actionSource(Source $source): string

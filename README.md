@@ -25,6 +25,18 @@ Conversions::send(
 );
 ```
 
+## Supported platforms
+
+| Platform | API it sends through | Used live |
+| -------- | -------------------- | --------- |
+| Meta (Facebook and Instagram) | Conversions API | Yes |
+| TikTok | Events API | Not yet |
+| Google Ads | Data Manager API | Not yet |
+| LinkedIn | Conversions API | Not yet |
+| OpenAI Ads | Conversions API | Not yet |
+
+Those marked "Not yet" are built to the platform's published API and tested against faked responses, but we have not run them on a live ad account. If you do, [tell us how it went](https://github.com/wearepixel/laravel-conversions/issues). You can also [add your own platform](#adding-a-platform).
+
 ## Requirements
 
 - PHP 8.4+
@@ -71,6 +83,8 @@ OPENAI_ADS_PIXEL_ID=
 OPENAI_ADS_API_KEY=
 ```
 
+To watch events arrive while you set up, copy the code from the platform's Test events tab into `META_TEST_EVENT_CODE` or `TIKTOK_TEST_EVENT_CODE`. It is not a sandbox: Meta still uses those events for ads measurement and targeting. Remove the code in production.
+
 Google Ads and LinkedIn have no standard events. Each conversion is an ID you create in the ad account, so an event only reaches them once its ID is listed in the `events` config:
 
 ```php
@@ -112,6 +126,47 @@ Pass plain values. Emails, phone numbers, names and addresses are normalised and
 
 The standard events are `purchase`, `lead`, `addToCart`, `initiateCheckout`, `addPaymentInfo`, `completeRegistration`, `viewContent`, `search`, `subscribe`, `contact` and `schedule`.
 
+### Products
+
+Describe the products once. Each platform is sent them under its own field names.
+
+```php
+use Wearepixel\Conversions\Item;
+
+Conversion::purchase()
+    ->value($order->total, 'AUD')
+    ->items($order->lines->map(fn ($line) => new Item(
+        id: $line->product_id,
+        name: $line->name,
+        price: $line->unit_price,           // the price of one
+        quantity: $line->quantity,
+        category: $line->category,
+        brand: $line->brand,
+    )));
+```
+
+| | Meta | TikTok | Google Ads | OpenAI Ads |
+| - | ---- | ------ | ---------- | ---------- |
+| List | `contents`, `content_ids` | `contents` | `cartData.items` | `contents` |
+| `id` | `id` | `content_id` | `itemId` | `id` |
+| `name` | - | `content_name` | - | `name` |
+| `price` | `item_price` | `price` | `unitPrice` | `amount`, in cents |
+| `quantity` | `quantity` | `quantity` | `quantity` | `quantity` |
+| `category` | - | `content_category` | - | - |
+| `brand` | - | `brand` | - | - |
+
+LinkedIn takes no product data. Product names, categories and brands are sent as plain text, so leave them out where they would reveal something sensitive about the buyer. `->item(new Item(...))` adds a single product. The conversion's value is never worked out from its items, so set it with `value()`.
+
+### Extra fields
+
+Meta and TikTok take other fields as well. Give them to both, or to one:
+
+```php
+$conversion
+    ->properties(['coupon' => 'TERM1'])
+    ->properties(['content_type' => 'product_group'], for: 'meta');
+```
+
 ### Choosing where it goes
 
 ```php
@@ -135,6 +190,8 @@ A platform is left out when:
 | It is an app conversion | TikTok |
 | It happened too long ago: 7 days for Meta and OpenAI Ads, 90 for LinkedIn | Meta, OpenAI Ads, LinkedIn |
 | The user agent is a bot | All |
+
+A tracking mistake does not throw into your app. If you name a platform in `only()` that is missing from the config or has no credentials, or no platform is set up at all, the conversion goes to the platforms that can take it and a warning is logged.
 
 `attributed()` narrows the send to platforms the click IDs point at. Meta adds `fbclid` to organic clicks as well as paid ones, so a Meta click ID does not prove the visit came from an ad.
 

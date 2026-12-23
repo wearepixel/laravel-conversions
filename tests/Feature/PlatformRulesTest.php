@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Wearepixel\Conversions\ClickIds;
 use Wearepixel\Conversions\Conversion;
 use Wearepixel\Conversions\Facades\Conversions;
@@ -218,13 +219,19 @@ it('drops a trunk zero and an extension from a phone number', function (string $
     expect(bodySentTo(META_URL)['data'][0]['user_data']['ph'])->toBe([hash('sha256', '61412345678')]);
 })->with(['+61 (0)412 345 678', '0412 345 678 ext 5', '0412 345 678 x12']);
 
-it('refuses an amount or currency that could not be a real one', function (float $value, string $currency) {
-    Conversion::purchase()->value($value, $currency);
+it('leaves off and logs an amount or currency that could not be a real one', function (float|string $value, string $currency) {
+    Log::spy();
+
+    $conversion = Conversion::purchase()->value($value, $currency);
+
+    expect([$conversion->value, $conversion->currency])->toBe([null, null]);
+    Log::shouldHaveReceived('warning')->once();
 })->with([
     'not a number' => [NAN, 'AUD'],
     'infinite' => [INF, 'AUD'],
+    'words' => ['free', 'AUD'],
     'not a currency code' => [10.0, 'dollars'],
-])->throws(InvalidArgumentException::class);
+]);
 
 it('normalises the currency code', function () {
     expect(Conversion::purchase()->value(10.0, ' aud ')->currency)->toBe('AUD');

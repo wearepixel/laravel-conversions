@@ -7,8 +7,10 @@ namespace Wearepixel\Conversions;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
-use InvalidArgumentException;
+use Wearepixel\Conversions\Support\Currency;
 
 /**
  * @method static self purchase()
@@ -25,11 +27,10 @@ use InvalidArgumentException;
  */
 final readonly class Conversion
 {
-    /** Keeps every currency's minor-unit amount inside an integer. */
-    private const float LARGEST_VALUE = 1e12;
-
     /**
      * @param  array<string, mixed>  $properties
+     * @param  list<Item>  $items
+     * @param  array<string, array<string, mixed>>  $platformProperties  Keyed by platform name.
      */
     private function __construct(
         public string $event,
@@ -43,6 +44,8 @@ final readonly class Conversion
         public ?string $orderId = null,
         public ?string $url = null,
         public array $properties = [],
+        public array $items = [],
+        public array $platformProperties = [],
     ) {}
 
     public static function make(Event|string $event): self
@@ -78,33 +81,24 @@ final readonly class Conversion
     }
 
     /**
-     * @param  ?string  $currency  Three-letter ISO 4217 code, e.g. AUD.
+     * An amount or currency code that is not real is logged and left off, so a tracking mistake cannot stop a checkout.
      *
-     * @throws InvalidArgumentException
+     * @param  float|int|string  $value  A decimal amount. Eloquent's decimal cast gives a string.
+     * @param  ?string  $currency  Three-letter ISO 4217 code, e.g. AUD.
      */
-    public function value(float $value, ?string $currency = null): self
+    public function value(float|int|string $value, ?string $currency = null): self
     {
-        $currency = $currency === null ? $this->currency : strtoupper(trim($currency));
-
-        if (! is_finite($value) || abs($value) > self::LARGEST_VALUE) {
-            throw new InvalidArgumentException('A conversion value must be a real amount.');
-        }
-
-        if ($currency !== null && preg_match('/^[A-Z]{3}$/D', $currency) !== 1) {
-            throw new InvalidArgumentException("[{$currency}] is not a three-letter currency code.");
-        }
-
-        return $this->with(['value' => $value, 'currency' => $currency]);
+        return $this->withAmount($value, $currency);
     }
 
-    public function orderId(string $orderId): self
+    public function orderId(string|int $orderId): self
     {
-        return $this->with(['orderId' => $orderId]);
+        return $this->with(['orderId' => (string) $orderId]);
     }
 
     public function url(string $url): self
     {
-        return $this->with(['url' => $url]);
+        return $this->with(['url' => self::withoutCredentials($url)]);
     }
 
     public function source(Source $source): self
@@ -122,14 +116,60 @@ final readonly class Conversion
         return $this->with(['clickIds' => $clickIds->merge($this->clickIds)]);
     }
 
+    public function item(Item $item): self
+    {
+        return $this->with(['items' => [...$this->items, $item]]);
+    }
+
     /**
-     * Extra fields sent to platforms that take custom data (Meta and TikTok).
+     * Add the products the conversion is for. Each platform is sent them in its own shape.
+     *
+     * @param  iterable<Item>  $items
+     */
+    public function items(iterable $items): self
+    {
+        $conversion = $this;
+
+        foreach ($items as $item) {
+            $conversion = $conversion->item($item);
+        }
+
+        return $conversion;
+    }
+
+    /**
+     * Extra fields sent as they are to platforms that take custom data (Meta and TikTok).
+     *
+     * A value, currency or order_id given here is the same as calling value() or orderId(),
+     * so every platform receives it.
      *
      * @param  array<string, mixed>  $properties
+     * @param  ?string  $for  Send these to one platform only, where they win over everything else.
      */
-    public function properties(array $properties): self
+    public function properties(array $properties, ?string $for = null): self
     {
-        return $this->with(['properties' => [...$this->properties, ...$properties]]);
+        if ($for !== null) {
+            return $this->with(['platformProperties' => [
+                ...$this->platformProperties,
+                $for => [...$this->propertiesFor($for), ...$properties],
+            ]]);
+        }
+
+        $conversion = $this
+            ->with(['properties' => [...$this->properties, ...Arr::except($properties, ['value', 'currency', 'order_id'])]])
+            ->withAmount($properties['value'] ?? null, $properties['currency'] ?? null);
+
+        $orderId = $properties['order_id'] ?? null;
+
+        return (is_string($orderId) && $orderId !== '') || is_int($orderId) ? $conversion->orderId($orderId) : $conversion;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function propertiesFor(string $platform): array
+    {
+        return $this->platformProperties[$platform] ?? [];
     }
 
     /**
@@ -165,10 +205,35 @@ final readonly class Conversion
         $referer = $request->headers->get('referer');
 
         if ($request->hasHeader('X-Livewire') && is_string($referer) && $referer !== '') {
-            return strtok($referer, '?#') ?: $request->url();
+            return self::withoutCredentials(strtok($referer, '?#') ?: $request->url());
         }
 
         return $request->url();
+    }
+
+    private static function withoutCredentials(string $url): string
+    {
+        return (string) preg_replace('#^([a-z][a-z0-9+.-]*:)?//[^/?\#]*@#i', '$1//', trim($url));
+    }
+
+    private function withAmount(mixed $value, mixed $currency): self
+    {
+        $code = is_string($currency) ? strtoupper(trim($currency)) : $currency;
+
+        if (($value !== null && ! Currency::isRealAmount($value)) || ($code !== null && ! Currency::isCode($code))) {
+            rescue(fn () => Log::warning('Conversion value left off: it needs a real amount and a three-letter currency code.', [
+                'event' => $this->event,
+                'value' => is_scalar($value) ? var_export($value, true) : get_debug_type($value),
+                'currency' => is_scalar($code) ? $code : get_debug_type($code),
+            ]), report: false);
+
+            return $this;
+        }
+
+        return $this->with([
+            'value' => $value === null ? $this->value : (float) $value,
+            'currency' => $code ?? $this->currency,
+        ]);
     }
 
     /**
