@@ -7,6 +7,8 @@ namespace Wearepixel\Conversions;
 use Closure;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Throwable;
 use Wearepixel\Conversions\Contracts\Platform;
 use Wearepixel\Conversions\Events\ConversionFailed;
@@ -88,21 +90,49 @@ class ConversionsManager
      */
     public function planFor(Conversion $conversion, ?array $only = null, array $except = [], bool $attributedOnly = false): Plan
     {
-        $names = array_keys((array) $this->config->get('conversions.platforms', []));
-
-        foreach ([...($only ?? []), ...$except] as $name) {
-            if (! in_array($name, $names, true)) {
-                throw PlatformNotFound::named($name);
-            }
-        }
-
-        $names = array_values(array_diff($only ?? $names, $except));
+        $defined = array_map(strval(...), array_keys((array) $this->config->get('conversions.platforms', [])));
         $blanket = $this->reasonNothingIsSent($conversion);
         $platforms = [];
         $skipped = [];
+        $warnings = [];
+        $anyConfigured = false;
 
-        foreach ($names as $name) {
-            $reason = $blanket ?? $this->reasonSkipped($this->platform($name), $conversion, $attributedOnly);
+        foreach (array_diff($except, $defined) as $name) {
+            $warnings[] = "except() was given [{$name}], which is not defined in config/conversions.php, so it left nothing out.";
+        }
+
+        foreach (array_diff(array_map(strval(...), array_keys($conversion->platformProperties)), $defined) as $name) {
+            $warnings[] = "properties() was given fields for [{$name}], which is not defined in config/conversions.php, so they went nowhere.";
+        }
+
+        foreach (array_values(array_diff($only ?? $defined, $except)) as $name) {
+            if ($blanket !== null) {
+                $skipped[$name] = $blanket;
+
+                continue;
+            }
+
+            try {
+                $platform = $this->platform($name);
+                $configured = $platform->isConfigured();
+                $reason = $this->reasonSkipped($platform, $conversion, $attributedOnly);
+            } catch (PlatformNotFound $exception) {
+                $skipped[$name] = $warnings[] = $exception->getMessage();
+
+                continue;
+            } catch (Throwable $exception) {
+                $this->reportSafely($exception);
+                // The message is left out, as a custom driver's could hold its credentials.
+                $skipped[$name] = $warnings[] = "The [{$name}] platform failed with ".$exception::class.'.';
+
+                continue;
+            }
+
+            $anyConfigured = $anyConfigured || $configured;
+
+            if ($only !== null && ! $configured) {
+                $warnings[] = "only() was given [{$name}], which has no credentials configured.";
+            }
 
             if ($reason === null) {
                 $platforms[] = $name;
@@ -111,28 +141,76 @@ class ConversionsManager
             }
         }
 
-        return new Plan($conversion, $platforms, $skipped);
+        if ($only === null && $except === [] && $warnings === [] && ! $anyConfigured) {
+            $warnings[] = 'No platform has credentials configured. Set CONVERSIONS_ENABLED=false if that is on purpose.';
+        }
+
+        return new Plan($conversion, $platforms, $skipped, $blanket === null ? $warnings : []);
     }
 
     public function dispatch(Plan $plan): Plan
     {
+        foreach ($plan->warnings as $warning) {
+            rescue(fn () => Log::warning("Conversion not sent as asked: {$warning}", ['event' => $plan->conversion->event, 'id' => $plan->conversion->id]), report: false);
+        }
+
         foreach ($plan->skipped as $platform => $reason) {
-            $this->events->dispatch(new ConversionSkipped($plan->conversion, $platform, $reason));
+            $this->attempt(fn () => $this->events->dispatch(new ConversionSkipped($plan->conversion, $platform, $reason)));
         }
 
         foreach ($plan->platforms as $platform) {
-            // A tracking failure must not become the visitor's error page, and a sync queue connection runs the job right here.
-            try {
-                $this->config->get('conversions.queue.enabled', true)
-                    ? $this->queue($plan->conversion, $platform)
-                    : $this->deliver($plan->conversion, $platform);
-            } catch (Throwable $exception) {
-                $this->failed($plan->conversion, $platform, $exception);
-                report($exception);
+            if (! $this->config->get('conversions.queue.enabled', true)) {
+                $this->sendSafely($plan->conversion, $platform, $this->deliver(...));
+
+                continue;
             }
+
+            $queue = fn () => $this->sendSafely($plan->conversion, $platform, $this->queue(...));
+
+            // Left to Laravel, a queue that is down would throw when the caller's transaction commits, out of reach of sendSafely().
+            $this->queuesAfterCommit() ? $this->attempt(fn () => DB::afterCommit($queue)) : $queue();
         }
 
         return $plan;
+    }
+
+    /**
+     * A tracking failure must not become the visitor's error page, and a sync queue connection runs the job right here.
+     *
+     * @param  Closure(Conversion, string): void  $send
+     */
+    private function sendSafely(Conversion $conversion, string $platform, Closure $send): void
+    {
+        try {
+            $send($conversion, $platform);
+        } catch (Throwable $exception) {
+            $this->reportSafely($exception);
+            $this->attempt(fn () => $this->failed($conversion, $platform, $exception));
+        }
+    }
+
+    private function attempt(Closure $callback): void
+    {
+        try {
+            $callback();
+        } catch (Throwable $exception) {
+            $this->reportSafely($exception);
+        }
+    }
+
+    /**
+     * Reporting writes to the log, which throws when the log itself cannot be written to.
+     */
+    private function reportSafely(Throwable $exception): void
+    {
+        rescue(fn () => report($exception), report: false);
+    }
+
+    private function queuesAfterCommit(): bool
+    {
+        $connection = $this->config->get('conversions.queue.connection') ?? $this->config->get('queue.default');
+
+        return (bool) $this->config->get("queue.connections.{$connection}.after_commit", false);
     }
 
     private function queue(Conversion $conversion, string $platform): void

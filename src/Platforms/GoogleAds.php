@@ -7,6 +7,7 @@ namespace Wearepixel\Conversions\Platforms;
 use Illuminate\Support\Facades\Cache;
 use Wearepixel\Conversions\ClickIds;
 use Wearepixel\Conversions\Conversion;
+use Wearepixel\Conversions\Item;
 use Wearepixel\Conversions\Person;
 use Wearepixel\Conversions\Source;
 use Wearepixel\Conversions\Support\Hasher;
@@ -74,6 +75,7 @@ final class GoogleAds extends AbstractPlatform
                     'userData' => self::withoutEmpty(['userIdentifiers' => $userIdentifiers]),
                     'currency' => $conversion->value !== null ? $conversion->currency : null,
                     'conversionValue' => $conversion->value,
+                    'cartData' => self::withoutEmpty(['items' => $this->items($conversion)]),
                     'eventSource' => $this->eventSource($conversion->source),
                 ])],
                 // Says how the hashes below are written, and is only allowed alongside them.
@@ -117,6 +119,21 @@ final class GoogleAds extends AbstractPlatform
         }
 
         return $identifiers;
+    }
+
+    /**
+     * @see https://developers.google.com/data-manager/api/reference/rest/v1/events/ingest
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function items(Conversion $conversion): array
+    {
+        return array_map(fn (Item $item) => self::withoutEmpty([
+            'itemId' => $item->id,
+            // An int64, which Google's JSON writes as a string.
+            'quantity' => (string) $item->quantity,
+            'unitPrice' => $item->price,
+        ]), $conversion->items);
     }
 
     private function eventSource(Source $source): string

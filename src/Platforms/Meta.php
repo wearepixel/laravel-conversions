@@ -6,6 +6,7 @@ namespace Wearepixel\Conversions\Platforms;
 
 use Wearepixel\Conversions\ClickIds;
 use Wearepixel\Conversions\Conversion;
+use Wearepixel\Conversions\Item;
 use Wearepixel\Conversions\Person;
 use Wearepixel\Conversions\Source;
 use Wearepixel\Conversions\Support\Hasher;
@@ -53,12 +54,7 @@ final class Meta extends AbstractPlatform
             'event_source_url' => $conversion->url,
             'action_source' => $this->actionSource($conversion->source),
             'user_data' => $this->userData($conversion->person, $conversion->clickIds),
-            'custom_data' => self::withoutEmpty([
-                ...$conversion->properties,
-                'value' => $conversion->value,
-                'currency' => $conversion->currency,
-                'order_id' => $conversion->orderId,
-            ]),
+            'custom_data' => $this->customData($conversion, $this->items($conversion)),
         ]);
 
         $response = $this->http()->post(
@@ -76,6 +72,34 @@ final class Meta extends AbstractPlatform
     protected function customEventName(Conversion $conversion): string
     {
         return $conversion->event;
+    }
+
+    /**
+     * @see https://developers.facebook.com/docs/marketing-api/conversions-api/parameters/custom-data
+     *
+     * @return array<string, mixed>
+     */
+    private function items(Conversion $conversion): array
+    {
+        $items = array_filter($conversion->items, fn (Item $item) => $item->id !== null);
+
+        if ($items === []) {
+            return [];
+        }
+
+        return self::withoutEmpty([
+            'content_type' => 'product',
+            'content_ids' => array_values(array_map(fn (Item $item) => $item->id, $items)),
+            'contents' => array_values(array_map(fn (Item $item) => self::withoutEmpty([
+                'id' => $item->id,
+                'quantity' => $item->quantity,
+                'item_price' => $item->price,
+            ]), $items)),
+            // Meta takes num_items on InitiateCheckout only.
+            'num_items' => $this->eventName($conversion) === 'InitiateCheckout'
+                ? array_sum(array_map(fn (Item $item) => $item->quantity, $conversion->items))
+                : null,
+        ]);
     }
 
     private function actionSource(Source $source): string

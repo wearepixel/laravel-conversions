@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Http\Client\Request as ClientRequest;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event as EventFacade;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Route;
@@ -83,4 +84,19 @@ it('encodes the configured Meta identifiers into the URL', function () {
     Conversions::only('meta')->send(purchase());
 
     Http::assertSent(fn (ClientRequest $request) => $request->url() === 'https://graph.facebook.com/v21.0/111%2F..%2F222%3Fx%3D1/events');
+});
+
+it('strips a username and password from the page URL', function (string $url, string $expected) {
+    expect(Conversion::purchase()->url($url)->url)->toBe($expected);
+})->with([
+    ['https://user:secret@shop.test/a?b=c@d', 'https://shop.test/a?b=c@d'],
+    ['https://user@shop.test', 'https://shop.test'],
+    ['https://user:p@ss@shop.test/a', 'https://shop.test/a'],
+    ['https://shop.test/@jane', 'https://shop.test/@jane'],
+]);
+
+it('strips a username and password from the page a Livewire request came from', function () {
+    $request = Request::create('/livewire/update', 'POST', server: ['HTTP_X_LIVEWIRE' => 'true', 'HTTP_REFERER' => 'https://user:secret@shop.test/checkout?step=2']);
+
+    expect(Conversion::purchase()->fromRequest($request)->url)->toBe('https://shop.test/checkout');
 });
