@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 - 2027-01-01
+
+- Updated `egulias/email-validator`, `league/commonmark`, `nesbot/carbon` and `nette/utils` in the package's own development and CI, to clear published security advisories. The package's code has not changed. Your app has its own copies through Laravel: run `composer update egulias/email-validator league/commonmark nesbot/carbon nette/utils` to update them.
+
 ## 0.2.0 - 2026-12-23
 
 - Added `item()` and `items()`: describe the products once and each platform is sent them under its own field names.
